@@ -1,0 +1,17 @@
+[Unit]
+Description=Eigix - Bot de Telegram para AMP
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/eigix
+EnvironmentFile=/home/pi/eigix/.env
+ExecStart=/home/pi/eigix/venv/bin/python -m bot.main
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

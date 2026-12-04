@@ -1,0 +1,6 @@
+.env
+*.db
+amp_api_spec.json
+venv/
+.venv/
+__pycache__/
