@@ -45,7 +45,8 @@ class AMP:
         try:
             r = await self._http.post(metodo, json=datos)
             r.raise_for_status()
-            cuerpo = r.json()
+            # Core/Stop no devuelve nada: un cuerpo vacío es válido.
+            cuerpo = r.json() if r.content.strip() else None
         except httpx.HTTPError as e:
             raise AMPError(f"No se pudo hablar con AMP ({type(e).__name__})") from e
         except ValueError as e:
