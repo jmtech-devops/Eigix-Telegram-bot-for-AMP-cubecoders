@@ -42,6 +42,10 @@ class AMP:
         await self._http.aclose()
 
     async def _post(self, metodo: str, datos: dict):
+        # Nombre corto de la llamada para los mensajes (sin el ID de la instancia).
+        corto = "/".join(metodo.split("/")[-2:])
+        if metodo.startswith("ADSModule/Servers/"):
+            corto += " dentro de la instancia"
         try:
             r = await self._http.post(metodo, json=datos)
             r.raise_for_status()
@@ -53,8 +57,8 @@ class AMP:
             raise AMPError("AMP devolvió una respuesta que no es JSON") from e
         if isinstance(cuerpo, dict) and "Title" in cuerpo and "Message" in cuerpo:
             if "unauthorized" in str(cuerpo["Title"]).lower():
-                raise SesionCaducada("Sesión no válida o sin permisos en AMP")
-            raise AMPError(f"AMP devolvió un error: {cuerpo['Title']}")
+                raise SesionCaducada(f"Sesión no válida o sin permisos en AMP ({corto})")
+            raise AMPError(f"AMP devolvió un error en {corto}: {cuerpo['Title']}")
         if isinstance(cuerpo, dict) and "result" in cuerpo and "success" not in cuerpo:
             return cuerpo["result"]
         return cuerpo
