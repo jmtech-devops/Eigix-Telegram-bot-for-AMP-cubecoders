@@ -7,6 +7,9 @@ class Config:
     token: str
     admin_id: int
     db_path: str
+    amp_url: str
+    amp_usuario: str
+    amp_password: str
 
 
 def cargar() -> Config:
@@ -16,4 +19,7 @@ def cargar() -> Config:
         raise SystemExit("Falta TELEGRAM_TOKEN")
     if not admin.isdigit():
         raise SystemExit("ADMIN_ID debe ser tu ID numérico de Telegram")
-    return Config(token, int(admin), os.environ.get("DB_PATH", "eigix.db"))
+    amp = [os.environ.get(v, "") for v in ("AMP_URL", "AMP_USER", "AMP_PASSWORD")]
+    if not all(amp):
+        raise SystemExit("Faltan AMP_URL, AMP_USER o AMP_PASSWORD")
+    return Config(token, int(admin), os.environ.get("DB_PATH", "eigix.db"), *amp)

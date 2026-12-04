@@ -9,7 +9,9 @@ from telegram.ext import (
     TypeHandler,
 )
 
+from .amp import AMP
 from .config import cargar
+from .instancias import consultar, listar
 from .usuarios import Usuarios
 
 log = logging.getLogger("eigix")
@@ -30,7 +32,7 @@ async def control_acceso(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    texto = "Eigix en línea.\n/id - ver tu ID"
+    texto = "Eigix en línea.\n/instancias - listar\n/estado <nombre> - consultar\n/id - ver tu ID"
     if context.bot_data["usuarios"].es_admin(update.effective_user.id):
         texto += "\n/usuarios - ver autorizados\n/alta <id> - autorizar\n/baja <id> - retirar"
     await update.effective_message.reply_text(texto)
@@ -65,14 +67,21 @@ async def gestionar_usuarios(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await mensaje.reply_text("Hecho." if cambiado else "Sin cambios.")
 
 
+async def al_cerrar(app: Application) -> None:
+    await app.bot_data["amp"].cerrar()
+
+
 def crear_aplicacion() -> Application:
     config = cargar()
-    app = Application.builder().token(config.token).build()
+    app = Application.builder().token(config.token).post_shutdown(al_cerrar).build()
     app.bot_data["usuarios"] = Usuarios(config.db_path, config.admin_id)
+    app.bot_data["amp"] = AMP(config.amp_url, config.amp_usuario, config.amp_password)
     app.add_handler(TypeHandler(Update, control_acceso), group=-1)
     app.add_handler(CommandHandler(["start", "help"], start))
     app.add_handler(CommandHandler("id", mi_id))
     app.add_handler(CommandHandler(["usuarios", "alta", "baja"], gestionar_usuarios))
+    app.add_handler(CommandHandler("instancias", listar))
+    app.add_handler(CommandHandler("estado", consultar))
     return app
 
 
