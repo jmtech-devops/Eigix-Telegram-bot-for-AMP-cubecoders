@@ -2,7 +2,7 @@
 
 Estado: fase inicial. El bot responde y controla el acceso. Aún no se conecta a AMP.
 
-## Instalación en Raspberry Pi OS Lite
+## Instalación
 
 ```bash
 sudo apt update && sudo apt install -y git python3-venv
