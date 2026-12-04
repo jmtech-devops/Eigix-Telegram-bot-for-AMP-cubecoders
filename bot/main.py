@@ -4,6 +4,7 @@ from telegram import Update
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
+    CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     TypeHandler,
@@ -11,6 +12,7 @@ from telegram.ext import (
 
 from .amp import AMP
 from .config import cargar
+from .control import cancelar_tareas, confirmar_apagado, encender, pedir_apagado
 from .instancias import consultar, listar
 from .usuarios import Usuarios
 
@@ -32,7 +34,7 @@ async def control_acceso(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    texto = "Eigix en línea.\n/instancias - listar\n/estado <nombre> - consultar\n/id - ver tu ID"
+    texto = "Eigix en línea.\n/instancias - listar\n/estado <nombre> - consultar\n/encender <nombre>\n/apagar <nombre>\n/id - ver tu ID"
     if context.bot_data["usuarios"].es_admin(update.effective_user.id):
         texto += "\n/usuarios - ver autorizados\n/alta <id> - autorizar\n/baja <id> - retirar"
     await update.effective_message.reply_text(texto)
@@ -67,13 +69,17 @@ async def gestionar_usuarios(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await mensaje.reply_text("Hecho." if cambiado else "Sin cambios.")
 
 
+async def al_parar(app: Application) -> None:
+    cancelar_tareas(app)
+
+
 async def al_cerrar(app: Application) -> None:
     await app.bot_data["amp"].cerrar()
 
 
 def crear_aplicacion() -> Application:
     config = cargar()
-    app = Application.builder().token(config.token).post_shutdown(al_cerrar).build()
+    app = Application.builder().token(config.token).post_stop(al_parar).post_shutdown(al_cerrar).build()
     app.bot_data["usuarios"] = Usuarios(config.db_path, config.admin_id)
     app.bot_data["amp"] = AMP(config.amp_url, config.amp_usuario, config.amp_password)
     app.add_handler(TypeHandler(Update, control_acceso), group=-1)
@@ -82,6 +88,9 @@ def crear_aplicacion() -> Application:
     app.add_handler(CommandHandler(["usuarios", "alta", "baja"], gestionar_usuarios))
     app.add_handler(CommandHandler("instancias", listar))
     app.add_handler(CommandHandler("estado", consultar))
+    app.add_handler(CommandHandler("encender", encender))
+    app.add_handler(CommandHandler("apagar", pedir_apagado))
+    app.add_handler(CallbackQueryHandler(confirmar_apagado, pattern=r"^ap:"))
     return app
 
 

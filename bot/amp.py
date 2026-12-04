@@ -1,4 +1,4 @@
-"""Cliente de la API de AMP. De momento solo lectura."""
+"""Cliente de la API de AMP."""
 import asyncio
 
 import httpx
@@ -20,11 +20,16 @@ class SesionCaducada(AMPError):
     pass
 
 
+class LoginRechazado(AMPError):
+    pass
+
+
 class AMP:
     def __init__(self, url: str, usuario: str, password: str, transport=None):
         self._usuario = usuario
         self._password = password
-        self._sesion = ""
+        # Una sesión por destino: "" es el ADS; el resto, cada instancia a través de él.
+        self._sesiones: dict[str, str] = {}
         self._cerrojo = asyncio.Lock()
         self._http = httpx.AsyncClient(
             base_url=url.rstrip("/") + "/API/",
@@ -53,30 +58,65 @@ class AMP:
             return cuerpo["result"]
         return cuerpo
 
-    async def _login(self) -> None:
-        r = await self._post("Core/Login", {
+    async def _login(self, prefijo: str) -> None:
+        r = await self._post(prefijo + "Core/Login", {
             "username": self._usuario,
             "password": self._password,
             "token": "",
             "rememberMe": False,
         })
         if not isinstance(r, dict) or not r.get("success") or not r.get("sessionID"):
-            raise AMPError("AMP rechazó el inicio de sesión")
-        self._sesion = r["sessionID"]
+            raise LoginRechazado("AMP rechazó el inicio de sesión")
+        self._sesiones[prefijo] = r["sessionID"]
 
-    async def _llamar(self, metodo: str, datos: dict):
+    async def _llamar(self, metodo: str, datos: dict, prefijo: str = ""):
         async with self._cerrojo:
-            nueva = not self._sesion
+            nueva = prefijo not in self._sesiones
             if nueva:
-                await self._login()
+                await self._login(prefijo)
             try:
-                return await self._post(metodo, {**datos, "SESSIONID": self._sesion})
+                return await self._post(
+                    prefijo + metodo, {**datos, "SESSIONID": self._sesiones[prefijo]})
             except SesionCaducada:
                 if nueva:
                     raise
                 # La sesión caduca por inactividad: se renueva y se reintenta una vez.
-                await self._login()
-                return await self._post(metodo, {**datos, "SESSIONID": self._sesion})
+                del self._sesiones[prefijo]
+                await self._login(prefijo)
+                return await self._post(
+                    prefijo + metodo, {**datos, "SESSIONID": self._sesiones[prefijo]})
+
+    @staticmethod
+    def _comprobar(r) -> None:
+        if isinstance(r, dict) and r.get("Status") is False:
+            raise AMPError(f"AMP rechazó la orden: {r.get('Reason') or 'sin motivo'}")
+
+    async def encender_instancia(self, nombre_interno: str) -> None:
+        self._comprobar(await self._llamar(
+            "ADSModule/StartInstance", {"InstanceName": nombre_interno}))
+
+    async def apagar_instancia(self, nombre_interno: str) -> None:
+        self._comprobar(await self._llamar(
+            "ADSModule/StopInstance", {"InstanceName": nombre_interno}))
+
+    @staticmethod
+    def _prefijo(instancia_id: str) -> str:
+        return f"ADSModule/Servers/{instancia_id}/API/"
+
+    async def estado_aplicacion(self, instancia_id: str) -> int:
+        r = await self._llamar("Core/GetStatus", {}, self._prefijo(instancia_id))
+        if not isinstance(r, dict) or not isinstance(r.get("State"), int):
+            raise AMPError("Formato inesperado en el estado de la aplicación")
+        return r["State"]
+
+    async def encender_aplicacion(self, instancia_id: str) -> None:
+        self._comprobar(await self._llamar("Core/Start", {}, self._prefijo(instancia_id)))
+
+    async def apagar_aplicacion(self, instancia_id: str) -> None:
+        await self._llamar("Core/Stop", {}, self._prefijo(instancia_id))
+
+    def olvidar_sesion(self, instancia_id: str) -> None:
+        self._sesiones.pop(self._prefijo(instancia_id), None)
 
     async def instancias(self) -> list[dict]:
         destinos = await self._llamar("ADSModule/GetInstances", {"ForceIncludeSelf": False})

@@ -8,6 +8,14 @@ class Usuarios:
         self.ruta = ruta
         self.admin_id = admin_id
         self._ejecutar("CREATE TABLE IF NOT EXISTS usuarios (id INTEGER PRIMARY KEY)")
+        self._ejecutar(
+            "CREATE TABLE IF NOT EXISTS auditoria "
+            "(fecha TEXT, usuario INTEGER, accion TEXT, instancia TEXT, resultado TEXT)")
+
+    def registrar(self, uid: int, accion: str, instancia: str, resultado: str) -> None:
+        self._ejecutar(
+            "INSERT INTO auditoria VALUES (datetime('now'), ?, ?, ?, ?)",
+            (uid, accion, instancia, resultado))
 
     def _ejecutar(self, sql: str, args: tuple = ()):
         with closing(sqlite3.connect(self.ruta)) as con, con:

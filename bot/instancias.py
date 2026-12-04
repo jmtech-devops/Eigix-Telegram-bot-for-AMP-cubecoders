@@ -32,24 +32,32 @@ async def listar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(texto[:4000])
 
 
-async def consultar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def elegir(update: Update, context: ContextTypes.DEFAULT_TYPE, comando: str) -> dict | None:
+    """Devuelve la instancia indicada en el comando, o None tras explicar el motivo."""
     mensaje = update.effective_message
     texto = " ".join(context.args or [])
     if not texto:
-        await mensaje.reply_text("Uso: /estado <nombre de la instancia>")
-        return
+        await mensaje.reply_text(f"Uso: /{comando} <nombre de la instancia>")
+        return None
     lista = await _obtener(update, context)
     if lista is None:
-        return
+        return None
     encontradas = buscar(lista, texto)
     if not encontradas:
         await mensaje.reply_text("No existe esa instancia. Mira /instancias.")
-        return
+        return None
     if len(encontradas) > 1:
         opciones = ", ".join(str(i.get("InstanceName")) for i in encontradas)
         await mensaje.reply_text(f"Hay varias con ese nombre. Usa uno de estos: {opciones}")
+        return None
+    return encontradas[0]
+
+
+async def consultar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    i = await elegir(update, context, "estado")
+    if i is None:
         return
-    i = encontradas[0]
+    mensaje = update.effective_message
     await mensaje.reply_text(
         f"{nombre(i)}\n"
         f"Nombre interno: {i.get('InstanceName')}\n"

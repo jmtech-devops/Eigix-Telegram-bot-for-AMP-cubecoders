@@ -1,6 +1,6 @@
 # Eigix — Bot de Telegram para AMP (CubeCoders)
 
-Estado: fase inicial. El bot responde y controla el acceso. Lista y consulta instancias de AMP (solo lectura).
+Estado: fase inicial. El bot responde y controla el acceso. Lista, consulta, enciende y apaga instancias de AMP.
 
 ## Instalación
 
@@ -42,6 +42,8 @@ journalctl -u eigix -f
 | `/id` | autorizados | Ver tu ID |
 | `/instancias` | autorizados | Listar instancias y su estado |
 | `/estado <nombre>` | autorizados | Consultar una instancia |
+| `/encender <nombre>` | autorizados | Encender instancia y servidor |
+| `/apagar <nombre>` | autorizados | Apagar servidor e instancia (con confirmación) |
 | `/usuarios` | admin | Listar autorizados |
 | `/alta <id>` | admin | Autorizar |
 | `/baja <id>` | admin | Retirar |
